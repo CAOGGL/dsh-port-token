@@ -25,8 +25,12 @@ One exact route, `GET /dsh-port-token/info`, answering with:
   "origin": "http://127.0.0.1:19387", "url": "http://127.0.0.1:19387/?token=…", "token": "…" }
 ```
 
-It reads `ctx.webServer.port` and `ctx.connection.authenticatedUrl()`, and admits each request through
-`ctx.connection.admit(req)` — the same Host/Origin fence and browser-session check that guards `/api`:
+It reads `ctx.webServer.port` and the token-bearing URL. On hosts before 0.2.3-alpha.1 that URL comes
+from `ctx.connection.authenticatedUrl()` and each request is admitted through `ctx.connection.admit(req)`;
+from 0.2.3-alpha.1 (including 0.3.x) on, the web server admits the request before calling the handler
+(its default `required` auth policy, passing the admitted Peer as the third argument) and the URL comes
+from the `webserver/entry-url` event contributed by the token authentication plugin. Either way it is
+the same Host/Origin fence and browser-session check that guards `/api`:
 
 - no session cookie → `401`
 - cross-site origin → `403`
@@ -52,4 +56,5 @@ npm test                        # route contract + render tests, offline, no nod
 node tools/build-preview.mjs    # regenerate docs/preview-*.svg
 ```
 
-Verified against the runtime bundled with DeepSeek Harness Desktop 0.2.1 (`dsh 0.2.1-rc.3`).
+Verified against the runtime bundled with DeepSeek Harness Desktop 0.2.1 (`dsh 0.2.1-rc.3`) and
+DeepSeek Harness 0.3.0-rc.4.

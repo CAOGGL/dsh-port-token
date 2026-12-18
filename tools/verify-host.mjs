@@ -150,6 +150,84 @@ assert.deepEqual(inject, ['webServer', 'connection'])
   })
 }
 
+// --- 0.2.3-alpha.1+ / 0.3.x: no authenticatedUrl, token comes from webserver/entry-url ---
+{
+  const routes = []
+  const ctx = {
+    webServer: {
+      port: 17261,
+      host: '127.0.0.1',
+      register(route) {
+        routes.push(route)
+        return () => {}
+      },
+    },
+    connection: {
+      // On 0.3.x this is a function that throws from a plugin context; the
+      // webserver has already admitted the request and passes the Peer instead.
+      admit() {
+        throw new Error('cannot get property "connection.authentication" without inject')
+      },
+    },
+    emit(thisArg, event, baseUrl, entries) {
+      assert.equal(thisArg, ctx.webServer)
+      assert.equal(event, 'webserver/entry-url')
+      entries.push({ label: 'dsh web', url: `${baseUrl}/?token=new-token-value`, open: true })
+    },
+    effect(callback) {
+      return callback()
+    },
+  }
+  apply(ctx)
+  assert.equal(routes.length, 1)
+
+  // --- describeInstance reads the contributed entry --------------------
+  const facts = describeInstance({}, 17261, ctx)
+  assert.deepEqual(facts, {
+    port: 17261,
+    origin: 'http://127.0.0.1:17261',
+    url: 'http://127.0.0.1:17261/?token=new-token-value',
+    token: 'new-token-value',
+  })
+
+  // --- a request the 0.2.3-alpha.1+ web server already admitted --------
+  const res = makeRes()
+  routes[0].handler(req(), res, { id: 'peer-1', principal: { kind: 'owner' } })
+  assert.equal(res.statusCode, 200)
+  assert.deepEqual(JSON.parse(res.body), {
+    ok: true,
+    host: '127.0.0.1',
+    port: 17261,
+    origin: 'http://127.0.0.1:17261',
+    url: 'http://127.0.0.1:17261/?token=new-token-value',
+    token: 'new-token-value',
+  })
+
+  // --- entries from other origins or without exactly one token are ignored ---
+  const noisy = {
+    ...ctx,
+    emit(thisArg, event, baseUrl, entries) {
+      entries.push({ url: 'http://127.0.0.1:9999/?token=wrong-port' })
+      entries.push({ url: 'http://example.com/?token=wrong-host' })
+      entries.push({ url: 'not a url' })
+      entries.push({ url: 'http://127.0.0.1:17261/' })
+      entries.push({ url: 'http://127.0.0.1:17261/?token=a&token=b' })
+      entries.push({ url: 'http://127.0.0.1:17261/?token=good' })
+    },
+  }
+  assert.equal(describeInstance({}, 17261, noisy).token, 'good')
+
+  // --- no contributor gives an actionable error, not a TypeError -------
+  assert.throws(
+    () => describeInstance({}, 17261, { webServer: {}, emit() {} }),
+    /no authentication plugin contributed/,
+  )
+  assert.throws(
+    () => describeInstance({}, 17261),
+    /no plugin context was supplied/,
+  )
+}
+
 // --- the route leaves with the plugin fiber -----------------------------
 {
   const { ctx, routes, disposed } = makeCtx()
