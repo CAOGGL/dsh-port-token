@@ -24,8 +24,10 @@ dsh web: http://127.0.0.1:19387/?token=…
   "origin": "http://127.0.0.1:19387", "url": "http://127.0.0.1:19387/?token=…", "token": "…" }
 ```
 
-它读取 `ctx.webServer.port` 和 `ctx.connection.authenticatedUrl()`，每个请求都过一遍
-`ctx.connection.admit(req)`——和 `/api` 相同的 Host/Origin 栅栏与会话校验：
+它读取 `ctx.webServer.port` 和带令牌的 URL。0.2.3-alpha.1 之前的宿主从 `ctx.connection.authenticatedUrl()`
+取 URL，每个请求由 `ctx.connection.admit(req)` 准入；从 0.2.3-alpha.1（含 0.3.x）起，web 服务器在调用处理函数前
+就按默认 `required` 认证策略完成准入并把 peer 作为第三个参数传入，URL 改从令牌认证插件贡献的
+`webserver/entry-url` 事件取得。两种情况下都是和 `/api` 相同的 Host/Origin 栅栏与会话校验：
 
 - 没有会话 Cookie → `401`
 - 跨站来源 → `403`
@@ -50,4 +52,4 @@ npm test                        # 路由契约 + 渲染测试，离线，不需�
 node tools/build-preview.mjs    # 重新生成 docs/preview-*.svg
 ```
 
-对着 DeepSeek Harness 桌面端 0.2.1（内置 `dsh 0.2.1-rc.3`）的运行时验证过。
+对着 DeepSeek Harness 桌面端 0.2.1（内置 `dsh 0.2.1-rc.3`）和 DeepSeek Harness 0.3.0-rc.4 的运行时验证过。

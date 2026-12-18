@@ -17,8 +17,8 @@ A DeepSeek Harness Web GUI plugin: **a key in the bottom-right corner** that sho
 - 🔑 **一眼看到端口和令牌**：面板三行——`端口`、`远程令牌`、`连接地址`，每行各带独立复制按钮，复制后短暂显示「已复制」
 - 🔄 **钥匙变叉号**：展开时钥匙原地旋转成叉号；再点徽标、按 `Esc`、或点面板旁边的空白处都能收起
 - 🔌 **端口是真的那个**：取自宿主 `ctx.webServer.port`，用 `--port 0` 让系统分配也能显示正确
-- 🎫 **令牌就是启动时那串**：取自 `ctx.connection.authenticatedUrl()`，与 `dsh web` 启动打印的 `?token=` 完全一致
-- 🛡️ **不额外放权**：`GET /dsh-port-token/info` 由 `ctx.connection.admit(req)` 把关，和 `/api` 同一道 Host/Origin 栅栏与会话校验——无 Cookie 返回 `401`、跨站来源 `403`、非 `GET` 返回 `405`、响应带 `no-store`
+- 🎫 **令牌就是启动时那串**：旧版宿主取自 `ctx.connection.authenticatedUrl()`，0.2.3-alpha.1+ / 0.3.x 改从 `webserver/entry-url` 事件取回带令牌的地址，与 `dsh web` 启动打印的 `?token=` 完全一致
+- 🛡️ **不额外放权**：`GET /dsh-port-token/info` 和 `/api` 走同一道 Host/Origin 栅栏与会话校验（0.3.x 由 web 服务器在处理前按 `required` 策略准入并传入 peer；旧版宿主由 `ctx.connection.admit(req)` 把关）——无 Cookie 返回 `401`、跨站来源 `403`、非 `GET` 返回 `405`、响应带 `no-store`
 - 🔄 **每次展开重新读**：端口和令牌都实时向宿主取值，重启后的实例不会在屏幕上留下旧端口
 - 🌗 **跟随主题和语言**：只用宿主设计令牌配色，明暗主题自适应；文案中英双语，跟随界面语言
 - 📦 **没有构建步骤**：React 取自页面平台模块表，浏览器半边就是一段普通 JS 直接加载
@@ -74,6 +74,7 @@ dsh plugin --profile web add github:CAOGGL/dsh-port-token
 
 ### 更新日志
 
+- **未发布**（2026-12-18）：兼容 DeepSeek Harness 0.3.0-rc.4 / 0.2.3-alpha.1+——`connection.authenticatedUrl()` 被移除后改从 `webserver/entry-url` 事件取回带令牌的 URL；web 服务器已按 `required` 策略预准入并传入 peer 时不再调用插件作用域内会抛错的 `connection.admit(req)`，旧宿主（无 peer 参数）仍走 `admit` 校验；`describeInstance(connection, port, ctx)` 第三参可选，旧的两参调用与 0.2.x 行为保持不变
 - **v0.1.0**（2026-10-24）：首个版本——右下角钥匙徽标、端口/令牌/地址三行与逐行复制、钥匙⇄叉号形变、点空白关闭、明暗主题与中英双语、宿主路由带 `/api` 同级栅栏
 
 ---
@@ -87,8 +88,8 @@ dsh plugin --profile web add github:CAOGGL/dsh-port-token
 - 🔑 **Port and token at a glance**: three rows — `Port`, `Remote token`, `Connection URL` — each with its own copy button that briefly reads `Copied`
 - 🔄 **The key becomes a cross**: clicking the badge opens the panel and rotates the key into a cross; click it again, press `Esc`, or click beside the panel to close
 - 🔌 **The real port**: read from the host (`ctx.webServer.port`), so it is still correct when the harness was started with `--port 0`
-- 🎫 **The same token**: taken from `ctx.connection.authenticatedUrl()`, identical to the `?token=` printed by `dsh web` at startup
-- 🛡️ **No extra privilege**: `GET /dsh-port-token/info` is admitted by `ctx.connection.admit(req)`, the same Host/Origin fence and browser-session check that guards `/api` — no cookie gets `401`, a foreign origin `403`, other verbs `405`, and responses carry `no-store`
+- 🎫 **The same token**: taken from `ctx.connection.authenticatedUrl()` on older hosts, or from the `webserver/entry-url` event on 0.2.3-alpha.1+ / 0.3.x, identical to the `?token=` printed by `dsh web` at startup
+- 🛡️ **No extra privilege**: `GET /dsh-port-token/info` passes the same Host/Origin fence and browser-session check that guards `/api` (the web server admits it before the handler on 0.3.x and passes the peer; older hosts are gated by `ctx.connection.admit(req)`) — no cookie gets `401`, a foreign origin `403`, other verbs `405`, and responses carry `no-store`
 - 🔄 **Re-read on every open**: the panel asks the host each time, so a restarted instance never leaves a stale port on screen
 - 🌗 **Follows the theme and the language**: styled only with the host design tokens, light and dark both work; copy is bilingual and follows the page language
 - 📦 **No build step**: React comes from the page platform module table, and the browser half is plain JS loaded as-is
@@ -144,4 +145,5 @@ Then restart. The dependency and its bundle entry are removed; nothing outside t
 
 ### Changelog
 
+- **Unreleased** (2026-12-18): compatible with DeepSeek Harness 0.3.0-rc.4 / 0.2.3-alpha.1+ — after `connection.authenticatedUrl()` was removed the token-bearing URL now comes from the `webserver/entry-url` event; once the web server has admitted the request under its default `required` policy and passed the peer, the handler no longer calls `connection.admit(req)` from plugin scope (which throws there); older hosts without the peer argument still gate through `admit`; the third parameter of `describeInstance(connection, port, ctx)` is optional, so two-argument callers and 0.2.x behaviour are unchanged
 - **v0.1.0** (2026-10-24): first release — the bottom-right key badge, port/token/URL with per-row copy, the key ⇄ cross morph, close-on-outside-click, light and dark themes, Chinese and English copy, and a host route with the same fence as `/api`
